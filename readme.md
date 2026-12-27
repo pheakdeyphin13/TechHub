@@ -1,48 +1,62 @@
 # Khmer Tech Hub
 
-   A tech news feed + hackathon directory for Cambodian tech students.
-   Two-person beginner team, building with AI assistance.
+A phone-first tech news feed and hackathon directory for Cambodian tech students.
+Two-person beginner team, building with AI assistance.
 
-   ## ROLES
-   - Visitor: browse feed & hackathons, no login needed
-   - Member: logged-in user, can save/unsave items to their profile
-   - Admin: full control via /admin — add, edit, publish, archive posts and hackathons
+## Start here
 
-   ## CORE RULE (never violate)
-   Nothing publishes automatically. AI pipeline only creates drafts (status: pending).
-   A human approves via Telegram or /admin before anything becomes public.
+- **PRD.md** — what we are building; source of truth for features.
+- **RULES.md** — stack, security, and workflow rules; never violate.
+- **TASKS.md** — current phase and build board.
+- **CLAUDE.md** — entry point for AI assistants.
+- **supabase/migrations/001_init.sql** + **supabase/schema.dbml** — canonical data model.
 
-   ## STACK (always use this)
-   - Next.js App Router + TypeScript + Tailwind CSS + shadcn/ui
-   - Supabase: database, auth (email + Google), file storage
-   - React Hook Form + Zod for validation
-   - Hosting: Vercel. Repo: GitHub.
+## Roles
 
-   ## CONVENTIONS
-   - SQL migrations in supabase/migrations/ (never modify DB via dashboard clicks only)
-   - UI components in src/components/, page components in src/app/
-   - Mobile-first: every screen must work at phone width
-   - Times stored as UTC timestamps, displayed in Asia/Phnom_Penh (UTC+7)
+- **Visitor:** browse feed and hackathons, no login needed.
+- **Member:** logged-in user, can save/unsave items to their profile.
+- **Admin:** full content control via `/admin` — add, edit, publish, archive.
 
-   ## DATA MODEL (source of truth: supabase/migrations/001_init.sql + supabase/schema.dbml — matches SRS v1.1 §10)
-   - profiles (id = auth.users.id, username, role: student/admin, telegram_user_id)
-   - posts (bilingual: title_en/kh, summary_en/kh, category, source_url, status: draft/published/archived)
-   - hackathons (name, organiser, description_en/kh, registration_deadline, event_start/end,
-     prize, eligibility, location, is_online, is_free, status)
-   - sources (kind: rss/website/search_query, query, topic, trust_level, is_active)
-   - drafts (item_type: post/hackathon, payload JSONB, review_status: pending/approved/edited/rejected,
-     links to at most one published post_id or hackathon_id)
-   - saved_posts + saved_hackathons (typed junction tables, composite PK user_id + item_id)
-     — there is NO saved_items table
-   - pipeline_runs (items_found/new/skipped, input_tokens, output_tokens, cost_usd, error)
-   - De-duplication uses the generated source_url_norm column (URL minus query string)
-     with a unique index; pipeline inserts use ON CONFLICT (source_url_norm) DO NOTHING —
-     duplicates are skipped, never fatal
+## Core rule
 
-## HOW TO WORK WITH ME (AI sessions)
+Nothing publishes automatically. The AI pipeline only creates pending drafts.
+A human approves via Telegram or `/admin` before anything becomes public.
 
-   ## HOW TO WORK WITH ME
-   - One feature per response — never generate multiple features at once
-   - If code fails, explain the error first, then fix
-   - Explain any new concept in one short paragraph
-   - If a request conflicts with this file, tell me instead of guessing
+The pipeline uses the restricted `pipeline_worker` database role (custom JWT),
+never the Supabase service-role key. It submits drafts through `submit_draft(...)`
+and cannot read drafts, change review fields, or publish.
+
+## Stack
+
+- Next.js App Router + TypeScript + Tailwind CSS + shadcn/ui
+- Supabase: database, auth (email + Google), file storage
+- React Hook Form + Zod for validation
+- Hosting: Vercel. Repo: GitHub.
+
+## Current database state
+
+`supabase/migrations/001_init.sql` has been applied to the Supabase project.
+
+- Clients can read only `id`, `username`, `avatar_url`, `university`, and
+  `created_at` from `profiles`; `role` and `telegram_user_id` are private.
+- Members can update only `username`, `avatar_url`, and `university`.
+- Deduplication uses generated `source_url_norm` with unique indexes.
+  `submit_draft(...)` uses `ON CONFLICT (source_url_norm) DO NOTHING`, so repeated
+  pipeline URLs are skipped. Admin-side post/hackathon inserts can use the same
+  conflict target.
+- Further schema changes must be new numbered files in `supabase/migrations/`;
+  do not edit the applied `001_init.sql`.
+
+## Conventions
+
+- SQL migrations in `supabase/migrations/`.
+- UI components in `src/components/`; pages in `src/app/`.
+- Mobile-first: every screen works at phone width.
+- Times stored in UTC, displayed in `Asia/Phnom_Penh` (UTC+7).
+
+## Working with AI
+
+- One feature per response.
+- If code fails, explain the error first, then fix.
+- Explain any new concept in one short paragraph.
+- If a request conflicts with the docs, say so instead of guessing.

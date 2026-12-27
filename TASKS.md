@@ -24,15 +24,15 @@
 - [ ] Create Next.js project at repo root (TS, Tailwind, App Router, src/)
 - [ ] Push to GitHub, import into Vercel (auto-deploy on merge)
 - [ ] Add shadcn/ui
-- [ ] Create Supabase project, run 001_init.sql in SQL editor
-- [ ] Keys into `.env.local` (URL, anon key, service role key) — never committed
+- [x] Create Supabase project, run 001_init.sql in SQL editor
+- [ ] Keys into `.env.local` (URL + anon/publishable key); server-only keys only when needed — never committed
 - [ ] Supabase client helpers (browser + server, App Router pattern)
 - [ ] Auth providers on: email + Google
 - [ ] `/login`, `/register`, account menu
 - [ ] Verify `handle_new_user` trigger (signup → profiles row appears)
 - [ ] Promote founders to `role = 'admin'` via SQL editor
 - [ ] Create `covers` storage bucket + upload policy
-- [ ] RLS spot-check: non-admin cannot read drafts / write admin tables
+- [ ] Access spot-check: non-admin cannot read drafts / write admin tables; profile `role` + `telegram_user_id` stay private; pipeline role cannot publish
 
 **Done when:** a user can register and log in.
 
@@ -41,7 +41,7 @@
 - [ ] Week 6: Hackathons `/hackathons` + detail `/hackathons/[id]` (filters, countdown, apply button)
 - [ ] Week 7: Search, Saved items, Profile (empty states, not-found pages)
 
-**Done when:** hand-entered content displays correctly on a phone.
+**Done when:** published test content displays correctly on a phone. Real hand-entered content is added in Phase 4.
 
 ## Phase 4 — Admin panel, manual entry (week 8)
 - [ ] Admin layout with side menu: Posts, Hackathons, Drafts, Sources, Runs
@@ -54,10 +54,11 @@
 **Done when:** the site could launch with no AI at all.
 
 ## Phase 5 — AI pipeline (weeks 9–11)
+- [ ] Mint a restricted custom JWT with `role: pipeline_worker`; store it server-side as `SUPABASE_PIPELINE_KEY` — never use the service-role key for the pipeline
 - [ ] Sources table filled with trusted RSS + hackathon search queries
 - [ ] Pipeline API route: fetch → de-duplicate → read → summarise (structured, Zod) → fact-check
 - [ ] Prompt-injection defence (web content is data, never instructions)
-- [ ] Drafts saved via `ON CONFLICT (source_url_norm) DO NOTHING`
+- [ ] Pipeline calls `start_pipeline_run()`, `submit_draft(...)` (duplicates skipped via `ON CONFLICT DO NOTHING`), and `finish_pipeline_run()`
 - [ ] GitHub Actions cron → secret-protected endpoint (07:00 & 17:00 ICT)
 - [ ] `pipeline_runs` logging + cost caps
 

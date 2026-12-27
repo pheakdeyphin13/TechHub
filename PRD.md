@@ -1,8 +1,8 @@
 # PRD — Khmer Tech Hub
 
-> Source of truth for WHAT we build. Derived from the full SRS v1.1
-> (`../docs_assets/Khmer-Tech-Hub-System-Requirements.pdf`). If code and PRD
-> disagree, the PRD wins — update one of them.
+> Source of truth for WHAT we build. Derived from the original SRS v1.1
+> (not stored in this repository). If code and PRD disagree, the PRD wins —
+> update one of them.
 
 ## 1. Product in one sentence
 
@@ -56,9 +56,10 @@ the product.
 
 ### AI pipeline (must)
 - Scheduled twice daily (07:00 & 17:00 Phnom Penh) via GitHub Actions cron → secret-protected API route, plus manual "Run now"
+- Runs with a custom JWT whose role is `pipeline_worker`; never uses the service-role key
 - Stages: read active sources → fetch (RSS direct / Claude web search) → de-duplicate (normalised URL + fuzzy title) → read full text → summarise (structured, EN+KH) → fact-check (second pass) → save draft → notify Telegram
-- De-dup uses `source_url_norm` + `ON CONFLICT DO NOTHING` — duplicates are skipped, never fatal
-- Per-run logging in `pipeline_runs` (counts, tokens, cost, errors); failure alert to Telegram
+- De-dup uses `source_url_norm`; drafts are submitted through `submit_draft(...)`, which uses `ON CONFLICT DO NOTHING` — duplicates are skipped, never fatal
+- Per-run logging in `pipeline_runs` (counts, tokens, cost, errors) through `start_pipeline_run()` / `finish_pipeline_run()`; failure alert to Telegram
 
 ### Telegram review loop (must)
 - Draft card with key facts + fact-check flags + Approve / Edit / Reject buttons
