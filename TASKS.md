@@ -12,12 +12,12 @@
 - [ ] Next.js "Learn" course up to CSS + displaying data
 
 ## Phase 1 — Design (week 2)
-- [ ] User flows written (visitor, member, admin, organiser)
-- [ ] Paper wireframes for every screen (photos kept)
-- [ ] Stitch design: Feed, Hackathon list/detail, Post detail, Login, Admin review
-- [ ] Design system in Stitch (colours, fonts, spacing tokens)
-- [ ] Khmer font tested early (Kantumruy Pro / Noto Sans Khmer)
-- [ ] Database schema diagram finalised (re-export PNG from supabase/schema.dbml)
+- [x] User flows written (visitor, member, admin, organiser)
+- [x] Paper wireframes for every screen (photos kept)
+- [x] Stitch design: Feed, Hackathon list/detail, Post detail, Login, Admin review
+- [x] Design system in Stitch (colours, fonts, spacing tokens)
+- [x] Khmer font tested early (Kantumruy Pro / Noto Sans Khmer)
+- [x] Database schema diagram finalised (re-export PNG from supabase/schema.dbml)
 
 ## Phase 2 — Skeleton + database + login (weeks 3–4)
 - [x] Database schema written (`supabase/migrations/001_init.sql`)
