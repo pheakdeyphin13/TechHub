@@ -1,0 +1,187 @@
+/* Khmer Tech Hub — theme layer
+   Light mode is untouched: it is the Stitch design's own colours.
+   Everything below only applies when <html> has class="dark".
+   (The script that applies the saved choice before first paint lives in
+   theme-init.js, loaded from the page <head>.) */
+
+/* Khmer text uses a dedicated font so it stays readable next to Inter. */
+[lang="km"] {
+  font-family: 'Noto Sans Khmer', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.7;
+}
+
+/* 1. Dark palette as CSS variables on the root. */
+html.dark {
+  color-scheme: dark;
+  --kth-bg: #0a0a0a;
+  --kth-surface: #141414;
+  --kth-surface-low: #1c1c1c;
+  --kth-surface-high: #262626;
+  --kth-border: #262626;
+  --kth-ink: #f5f5f5;
+  --kth-ink-muted: #a3a3a3;
+}
+
+/* 3. Override the Stitch theme colours (Tailwind CDN emits these as utilities). */
+/* Stitch puts bg-surface-container-lowest on <body> as well as on cards.
+   Give the page canvas its own darker tone so cards read as raised. */
+html.dark body.bg-surface-container-lowest {
+  background-color: var(--kth-bg) !important;
+}
+html.dark .bg-surface-container-lowest {
+  background-color: var(--kth-surface) !important;
+}
+html.dark .bg-surface-container-low {
+  background-color: var(--kth-surface-low) !important;
+}
+html.dark .bg-surface-container-high,
+html.dark .bg-surface,
+html.dark .bg-surface-container {
+  background-color: var(--kth-surface-high) !important;
+}
+html.dark .bg-surface-container\/95,
+html.dark .bg-surface-container-lowest\/95 {
+  background-color: rgba(20, 20, 20, 0.95) !important;
+}
+html.dark .text-on-surface,
+html.dark .text-\[\#111111\],
+html.dark .text-\[\#555555\] {
+  color: var(--kth-ink) !important;
+}
+html.dark .text-on-surface-variant {
+  color: var(--kth-ink-muted) !important;
+}
+html.dark .border-outline-variant,
+html.dark .border-outline,
+html.dark hr {
+  border-color: var(--kth-border) !important;
+}
+html.dark .divide-outline-variant > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--kth-border);
+}
+
+/* Primary = black in light mode. Invert it so buttons stay the loudest element. */
+html.dark .bg-primary {
+  background-color: var(--kth-ink) !important;
+}
+html.dark .text-on-primary {
+  color: #0a0a0a !important;
+}
+html.dark .hover\:bg-primary-container:hover {
+  background-color: #d4d4d4 !important;
+}
+html.dark .hover\:bg-surface-container-low:hover {
+  background-color: var(--kth-surface-low) !important;
+}
+html.dark .hover\:bg-surface-container-high:hover {
+  background-color: var(--kth-surface-high) !important;
+}
+
+/* Inputs, dropdowns and selects. */
+html.dark input,
+html.dark select {
+  background-color: var(--kth-surface) !important;
+  color: var(--kth-ink) !important;
+}
+html.dark input::placeholder {
+  color: var(--kth-ink-muted) !important;
+}
+html.dark select option {
+  background-color: var(--kth-surface);
+  color: var(--kth-ink);
+}
+html.dark .focus\:border-primary:focus {
+  border-color: var(--kth-ink) !important;
+}
+html.dark .hover\:border-primary:hover {
+  border-color: var(--kth-ink) !important;
+}
+
+/* Ghost buttons and chips that use border + lowest surface. */
+html.dark .border-primary {
+  border-color: var(--kth-ink) !important;
+}
+
+/* Theme toggle button (added to the Stitch navbar). */
+#theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  color: #555555;
+  transition: background-color 150ms, color 150ms;
+  flex-shrink: 0;
+}
+/* Keep the navbar theme toggle compact on phones without changing other controls. */
+@media (max-width: 767px) {
+  #theme-toggle {
+    width: 2rem;
+    height: 2rem;
+  }
+  #theme-toggle .tt-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* Below 1024px the navbar has no search box and is tight. Its button label is
+   longer than the original design's, so give it less side padding there to
+   recover some width. Font, colour, height and radius are unchanged, and the
+   rule does not apply from 1024px up. */
+@media (max-width: 1023px) {
+  header .flex.items-center.gap-5 > button.bg-primary.h-9 {
+    padding-left: 0.6875rem;
+    padding-right: 0.6875rem;
+  }
+}
+#theme-toggle:hover {
+  background-color: #f3f3f4;
+  color: #111111;
+}
+#theme-toggle .tt-icon {
+  width: 20px;
+  height: 20px;
+  grid-area: 1 / 1;
+  transition: opacity 150ms;
+}
+#theme-toggle .tt-sun {
+  opacity: 0;
+}
+#theme-toggle .tt-moon {
+  opacity: 1;
+}
+html.dark #theme-toggle {
+  color: var(--kth-ink-muted);
+}
+html.dark #theme-toggle:hover {
+  background-color: var(--kth-surface-low);
+  color: var(--kth-ink);
+}
+html.dark #theme-toggle .tt-sun {
+  opacity: 1;
+}
+html.dark #theme-toggle .tt-moon {
+  opacity: 0;
+}
+
+/* Confirmation message shown by RSVP / apply / post buttons. */
+#kth-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  z-index: 100;
+  max-width: 90vw;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #111111;
+  color: #ffffff;
+  font: 500 13px/18px 'Inter', sans-serif;
+  text-align: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+html.dark #kth-toast {
+  background: #f5f5f5;
+  color: #0a0a0a;
+}
