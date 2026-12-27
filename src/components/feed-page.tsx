@@ -77,7 +77,12 @@ function PostCard({
       >
         <div className="min-w-0">
           <h2 className="font-headline-sm text-headline-sm text-on-surface">
-            {post.title_en}
+            <Link
+              className="transition-colors hover:text-on-surface-variant hover:underline"
+              href={`/post/${post.id}`}
+            >
+              {post.title_en}
+            </Link>
           </h2>
           {post.title_kh ? (
             <p
@@ -331,7 +336,7 @@ export function FeedPage({
                     <Link
                       key={hackathon.id}
                       className="group flex items-center gap-3 py-2.5 first:pt-0"
-                      href="/hackathons"
+                      href={`/hackathons/${hackathon.id}`}
                     >
                       {hackathon.cover_image_url ? (
                         <img

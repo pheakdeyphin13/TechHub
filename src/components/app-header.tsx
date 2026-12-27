@@ -5,18 +5,18 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 type AppHeaderProps = {
   active: "feed" | "hackathons";
-  query: string;
-  onQueryChange: (value: string) => void;
-  placeholder: string;
-  searchLabel: string;
+  query?: string;
+  onQueryChange?: (value: string) => void;
+  placeholder?: string;
+  searchLabel?: string;
 };
 
 export function AppHeader({
   active,
-  query,
+  query = "",
   onQueryChange,
-  placeholder,
-  searchLabel,
+  placeholder = "Search…",
+  searchLabel = "Search",
 }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-outline-variant bg-surface-container-lowest">
@@ -36,7 +36,7 @@ export function AppHeader({
           </Link>
 
           <form
-            className="order-3 flex w-full md:order-none md:mx-4 md:min-w-0 md:flex-1 md:justify-center"
+            className={"order-3 flex w-full md:order-none md:mx-4 md:min-w-0 md:flex-1 md:justify-center " + (onQueryChange ? "" : "invisible")}
             role="search"
             onSubmit={(event) => event.preventDefault()}
           >
@@ -57,7 +57,7 @@ export function AppHeader({
                 className="h-10 w-full rounded-lg border border-outline-variant bg-surface-container-lowest pl-10 pr-4 font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-0"
                 name="q"
                 value={query}
-                onChange={(event) => onQueryChange(event.target.value)}
+                onChange={(event) => onQueryChange?.(event.target.value)}
                 placeholder={placeholder}
                 type="search"
                 aria-label={searchLabel}

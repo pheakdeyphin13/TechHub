@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { AppHeader } from "@/components/app-header";
 import { PrimarySidebar } from "@/components/primary-sidebar";
 import {
@@ -22,8 +23,7 @@ type StatusFilter = "all" | "open" | "closed";
 type FormatFilter = "any" | "online" | "onsite";
 type CostFilter = "any" | "free" | "paid";
 
-const HERO_IMAGE =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuAf9KGWX1xGjpxxqpcKw-8g5vTQiX_9i-51dF9zjrntEOqQDmRq72rIujS4wsFu4MR2Hl5t6lotpYnRvzlg3hPcj_CYnpDoW3QB8Mkb-hu4xVZUKgkmpNoRleaMEGC2niPqewlhofsz0W_GMBnLY1IhxVQ7VbidG8zNaT3shohLNmS71uuFq_BYTMmwDZ8vBcBv18TcAeljtPpYpGXJQQCj-aEMNdHEHEEUhRykxOtQ8ttx1wWItBg5Xi7DSppV5A";
+const HERO_IMAGE = "/hero.jpg";
 
 function matchesQuery(hackathon: Hackathon, query: string): boolean {
   if (!query) return true;
@@ -137,18 +137,16 @@ function HackathonCard({
                 : `Closed ${deadline || "for registration"}`}
             </p>
           </div>
-          <button
-            type="button"
-            disabled
-            title="Hackathon detail pages are coming next"
+          <Link
             className={`inline-flex h-9 w-full items-center justify-center rounded-lg px-4 font-label-md text-label-md md:w-auto ${
               open
                 ? "bg-primary text-on-primary"
                 : "border border-outline-variant bg-surface-container-lowest text-on-surface"
-            } cursor-not-allowed`}
+            } transition-all hover:opacity-90 active:scale-[0.98]`}
+            href={`/hackathons/${hackathon.id}`}
           >
             View details
-          </button>
+          </Link>
         </div>
       </div>
     </article>
@@ -252,9 +250,9 @@ export function HackathonsPage({
         searchLabel="Search hackathons"
       />
 
-      <section className="relative w-full overflow-hidden bg-primary">
+      <section className="relative w-full overflow-hidden bg-black">
         <img
-          alt=""
+          alt="Cambodian university students collaborating around laptops at a tech hackathon in Phnom Penh"
           className="absolute inset-0 h-full w-full object-cover"
           src={HERO_IMAGE}
         />
