@@ -1,28 +1,57 @@
 -- ============================================================================
 -- Khmer Tech Hub — initial database schema (001_init.sql)
--- Matches: SRS v1.1 §10 (Data Model Summary), supabase/schema.dbml,
---          docs_assets/khmer-tech-hub-db-schema.png
--- Run in the Supabase SQL editor, or `supabase db push`.
+-- Canonical data model: keep synchronized with supabase/schema.dbml and readme.md.
+-- Apply with `supabase db push`, or run in the Supabase SQL editor on a fresh project.
 -- Never modify the database via dashboard clicks only (see readme.md).
 -- ============================================================================
 
 create extension if not exists "pgcrypto"; -- gen_random_uuid()
 
+-- ================================================================== profiles
+
+create table public.profiles (
+  id               uuid primary key references auth.users(id) on delete cascade,
+  username         text not null unique,
+  avatar_url       text,
+  university       text,
+  role             text not null default 'student'
+                   check (role in ('student', 'admin')),
+  telegram_user_id bigint unique,          -- identity for Telegram reviewers; not client-readable
+  created_at       timestamptz not null default now()
+);
+
 -- ============================================================ helper functions
 
 -- Auto-create a profile row when a user signs up (SRS FR-08).
+-- If the preferred username is already taken, append the user's UUID and retry.
 create or replace function public.handle_new_user()
 returns trigger
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, pg_temp
 as $$
+declare
+  base_username text;
+  candidate text;
+  attempts int := 0;
 begin
-  insert into public.profiles (id, username)
-  values (
-    new.id,
-    coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1))
-  )
-  on conflict (id) do nothing;
-  return new;
+  base_username := coalesce(
+    nullif(btrim(new.raw_user_meta_data->>'username'), ''),
+    nullif(btrim(split_part(coalesce(new.email, ''), '@', 1)), ''),
+    'user'
+  );
+  candidate := base_username;
+
+  loop
+    begin
+      insert into public.profiles (id, username)
+      values (new.id, candidate)
+      on conflict (id) do nothing;
+      return new;
+    exception when unique_violation then
+      attempts := attempts + 1;
+      candidate := base_username || '-' || replace(new.id::text, '-', '')
+        || case when attempts = 1 then '' else '-' || attempts::text end;
+    end;
+  end loop;
 end;
 $$;
 
@@ -35,7 +64,7 @@ create trigger on_auth_user_created
 -- metadata; users can never write their own role).
 create or replace function public.is_admin()
 returns boolean
-language sql stable security definer set search_path = public
+language sql stable security definer set search_path = public, pg_temp
 as $$
   select exists (
     select 1 from public.profiles
@@ -57,27 +86,17 @@ $$;
 create or replace function public.set_published_at()
 returns trigger language plpgsql as $$
 begin
-  if new.status = 'published' and old.status is distinct from 'published' then
-    new.published_at = coalesce(new.published_at, now());
+  if new.status = 'published' then
+    -- OLD is not assigned during INSERT, so check TG_OP before reading it.
+    if tg_op = 'INSERT' or old.status is distinct from 'published' then
+      new.published_at = coalesce(new.published_at, now());
+    end if;
   elsif new.status <> 'published' then
     new.published_at = null;
   end if;
   return new;
 end;
 $$;
-
--- ================================================================== profiles
-
-create table public.profiles (
-  id               uuid primary key references auth.users(id) on delete cascade,
-  username         text not null unique,
-  avatar_url       text,
-  university       text,
-  role             text not null default 'student'
-                   check (role in ('student', 'admin')),
-  telegram_user_id bigint unique,          -- identity for Telegram reviewers (spec §10)
-  created_at       timestamptz not null default now()
-);
 
 -- ====================================================================== posts
 
@@ -111,8 +130,7 @@ create table public.posts (
 -- uniqueness on the NORMALISED value, never the raw string (spec §10):
 -- ?utm_source=... variants of the same article are true duplicates
 create unique index posts_source_url_norm_key
-  on public.posts (source_url_norm)
-  where source_url_norm is not null;
+  on public.posts (source_url_norm);
 
 -- feed ordering (FR-01)
 create index posts_published_at_idx
@@ -159,8 +177,7 @@ create table public.hackathons (
 );
 
 create unique index hackathons_source_url_norm_key
-  on public.hackathons (source_url_norm)
-  where source_url_norm is not null;
+  on public.hackathons (source_url_norm);
 
 create index hackathons_deadline_idx
   on public.hackathons (registration_deadline);
@@ -243,6 +260,98 @@ create index drafts_pending_idx
   on public.drafts (review_status)
   where review_status = 'pending';
 
+-- ===================================================== restricted pipeline role
+-- The ingestion job must use a custom JWT with role = pipeline_worker.
+-- Never give it the service-role key: service_role bypasses every RLS policy.
+-- This role can only read active sources and call the functions below. It has
+-- no table-level write access and cannot change review fields or publish.
+
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'pipeline_worker') then
+    execute 'create role pipeline_worker nologin noinherit';
+  end if;
+end;
+$$;
+
+grant pipeline_worker to authenticator;
+grant usage on schema public to pipeline_worker;
+
+create or replace function public.start_pipeline_run()
+returns uuid
+language sql security definer set search_path = public, pg_temp
+as $$
+  insert into public.pipeline_runs default values
+  returning id;
+$$;
+
+create or replace function public.submit_draft(
+  p_item_type text,
+  p_payload jsonb,
+  p_source_url text,
+  p_source_id uuid default null,
+  p_run_id uuid default null,
+  p_unsupported_claims jsonb default null
+)
+returns uuid
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  draft_id uuid;
+begin
+  insert into public.drafts (
+    item_type, payload, source_url, source_id, run_id, unsupported_claims
+  )
+  values (
+    p_item_type, p_payload, p_source_url, p_source_id, p_run_id, p_unsupported_claims
+  )
+  on conflict (source_url_norm) do nothing
+  returning id into draft_id;
+
+  -- null means this URL was already present and was skipped.
+  return draft_id;
+end;
+$$;
+
+create or replace function public.finish_pipeline_run(
+  p_run_id uuid,
+  p_items_found int,
+  p_items_new int,
+  p_items_skipped int,
+  p_input_tokens int,
+  p_output_tokens int,
+  p_cost_usd numeric,
+  p_error text default null
+)
+returns void
+language sql security definer set search_path = public, pg_temp
+as $$
+  update public.pipeline_runs
+  set finished_at = now(),
+      items_found = p_items_found,
+      items_new = p_items_new,
+      items_skipped = p_items_skipped,
+      input_tokens = p_input_tokens,
+      output_tokens = p_output_tokens,
+      cost_usd = p_cost_usd,
+      error = p_error
+  where id = p_run_id;
+$$;
+
+revoke all on function public.start_pipeline_run() from public, anon, authenticated;
+revoke all on function public.submit_draft(text, jsonb, text, uuid, uuid, jsonb)
+  from public, anon, authenticated;
+revoke all on function public.finish_pipeline_run(
+  uuid, int, int, int, int, int, numeric, text
+) from public, anon, authenticated;
+
+grant execute on function public.start_pipeline_run() to pipeline_worker;
+grant execute on function public.submit_draft(text, jsonb, text, uuid, uuid, jsonb)
+  to pipeline_worker;
+grant execute on function public.finish_pipeline_run(
+  uuid, int, int, int, int, int, numeric, text
+) to pipeline_worker;
+
 -- ================================================ saved_posts / saved_hackathons
 
 -- Typed junction tables (not a polymorphic saved_items): every save carries a
@@ -261,10 +370,13 @@ create table public.saved_hackathons (
   primary key (user_id, hackathon_id)
 );
 
+-- Start with no table privileges; only active-source reads are granted below.
+revoke all on all tables in schema public from pipeline_worker;
+
 -- ======================================================================= RLS
--- Launch criterion 6 (SRS §11.3): a non-admin account cannot read drafts or
--- write any admin table. The pipeline uses the service-role key, which
--- bypasses RLS; it can never publish — only insert drafts (core rule).
+-- A non-admin account cannot read drafts or write any admin table. The
+-- pipeline uses the dedicated pipeline_worker role above; it can submit pending
+-- drafts through RPC functions but cannot approve or publish them.
 
 alter table public.profiles       enable row level security;
 alter table public.posts          enable row level security;
@@ -284,8 +396,14 @@ create policy "profiles_self_update"
   using (auth.uid() = id)
   with check (auth.uid() = id);
 
--- users may edit their own display fields but NEVER their role (spec §11.2)
-revoke update on public.profiles from authenticated;
+-- RLS filters rows, not columns. Restrict client reads to display fields so
+-- telegram_user_id and role stay private; select these columns explicitly.
+revoke select on public.profiles from public, anon, authenticated;
+grant select (id, username, avatar_url, university, created_at)
+  on public.profiles to anon, authenticated;
+
+-- users may edit their own display fields but NEVER their role or Telegram ID
+revoke update on public.profiles from public, anon, authenticated;
 grant update (username, avatar_url, university) on public.profiles to authenticated;
 
 -- posts / hackathons ----------------------------------------------------------
@@ -307,6 +425,11 @@ create policy "hackathons_admin_all"
 create policy "sources_admin_all"
   on public.sources for all
   using (public.is_admin()) with check (public.is_admin());
+
+grant select on public.sources to pipeline_worker;
+create policy "sources_pipeline_read_active"
+  on public.sources for select to pipeline_worker
+  using (is_active);
 
 create policy "drafts_admin_all"
   on public.drafts for all

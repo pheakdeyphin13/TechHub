@@ -1,11 +1,10 @@
 // Khmer Tech Hub — database schema (DBML)
-// This file matches supabase/migrations/001_init.sql and SRS v1.1 §10 exactly.
-// Import into https://dbdiagram.io, then re-export
-// docs_assets/khmer-tech-hub-db-schema.png so the diagram stays in sync.
+// Canonical companion to supabase/migrations/001_init.sql; keep both in sync.
+// Import into https://dbdiagram.io if you want a visual diagram.
 
 Project khmer_tech_hub {
   database_type: 'PostgreSQL'
-  Note: 'SRS v1.1 — 8 tables plus Supabase-managed auth.users'
+  Note: '8 application tables plus Supabase-managed auth.users; see 001_init.sql for RLS, roles, functions, and triggers'
 }
 
 Table "auth.users" {
@@ -18,10 +17,10 @@ Table profiles {
   username text [unique, not null]
   avatar_url text
   university text
-  role text [not null, default: 'student', note: 'CHECK: student / admin — users cannot write their own role']
-  telegram_user_id bigint [unique, note: 'identity for Telegram reviewers']
+  role text [not null, default: 'student', note: 'CHECK: student / admin — users cannot write their own role; not client-readable']
+  telegram_user_id bigint [unique, note: 'identity for Telegram reviewers; not client-readable']
   created_at timestamptz [default: `now()`]
-  Note: 'auto-created on signup by trigger handle_new_user'
+  Note: 'auto-created on signup by trigger handle_new_user; colliding usernames get a UUID suffix'
 }
 
 Table posts {
@@ -75,7 +74,7 @@ Table hackathons {
   updated_at timestamptz [default: `now()`]
 
   indexes {
-    (source_url_norm) [unique, note: 'normalised URL']
+    (source_url_norm) [unique, note: 'normalised URL; NULLs are allowed and distinct']
     (registration_deadline) [note: 'deadline ordering + countdown queries']
   }
 }
@@ -123,7 +122,7 @@ Table drafts {
   created_at timestamptz [default: `now()`]
 
   indexes {
-    (source_url_norm) [unique]
+    (source_url_norm) [unique, note: 'pipeline submits only through submit_draft RPC; duplicates skipped']
     (review_status) [note: 'pending queue']
   }
 }
