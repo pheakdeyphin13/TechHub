@@ -24,12 +24,20 @@
    - Mobile-first: every screen must work at phone width
    - Times stored as UTC timestamps, displayed in Asia/Phnom_Penh (UTC+7)
 
-   ## DATA MODEL
-   - profiles (id, username, role: student/admin)
-   - posts (bilingual: title_en/kh, summary_en/kh, category, source_url, status)
-   - hackathons (name, organiser, deadline, prize, eligibility, location, status)
-   - sources (where the AI pipeline looks), drafts (AI output pending review),
-     saved_items (member bookmarks), pipeline_runs (run log)
+   ## DATA MODEL (source of truth: supabase/migrations/001_init.sql + supabase/schema.dbml — matches SRS v1.1 §10)
+   - profiles (id = auth.users.id, username, role: student/admin, telegram_user_id)
+   - posts (bilingual: title_en/kh, summary_en/kh, category, source_url, status: draft/published/archived)
+   - hackathons (name, organiser, description_en/kh, registration_deadline, event_start/end,
+     prize, eligibility, location, is_online, is_free, status)
+   - sources (kind: rss/website/search_query, query, topic, trust_level, is_active)
+   - drafts (item_type: post/hackathon, payload JSONB, review_status: pending/approved/edited/rejected,
+     links to at most one published post_id or hackathon_id)
+   - saved_posts + saved_hackathons (typed junction tables, composite PK user_id + item_id)
+     — there is NO saved_items table
+   - pipeline_runs (items_found/new/skipped, input_tokens, output_tokens, cost_usd, error)
+   - De-duplication uses the generated source_url_norm column (URL minus query string)
+     with a unique index; pipeline inserts use ON CONFLICT (source_url_norm) DO NOTHING —
+     duplicates are skipped, never fatal
 
    ## OUT OF SCOPE (do not build)
    Comments, chat, mobile app, AI chatbot, user-written posts, auto-publishing.

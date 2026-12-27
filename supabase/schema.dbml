@@ -1,0 +1,143 @@
+// Khmer Tech Hub — database schema (DBML)
+// This file matches supabase/migrations/001_init.sql and SRS v1.1 §10 exactly.
+// Import into https://dbdiagram.io, then re-export
+// docs_assets/khmer-tech-hub-db-schema.png so the diagram stays in sync.
+
+Project khmer_tech_hub {
+  database_type: 'PostgreSQL'
+  Note: 'SRS v1.1 — 8 tables plus Supabase-managed auth.users'
+}
+
+Table "auth.users" {
+  id uuid [pk]
+  Note: 'Managed by Supabase Auth — never modify directly'
+}
+
+Table profiles {
+  id uuid [pk, ref: > "auth.users".id]
+  username text [unique, not null]
+  avatar_url text
+  university text
+  role text [not null, default: 'student', note: 'CHECK: student / admin — users cannot write their own role']
+  telegram_user_id bigint [unique, note: 'identity for Telegram reviewers']
+  created_at timestamptz [default: `now()`]
+  Note: 'auto-created on signup by trigger handle_new_user'
+}
+
+Table posts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  title_en text [not null]
+  title_kh text
+  summary_en text
+  summary_kh text
+  body_en text
+  body_kh text
+  category text [not null, note: 'CHECK: AI / Programming / Startups / Events / Careers']
+  tags text[] [default: `'{}'`]
+  cover_image_url text
+  source_name text
+  source_url text
+  source_url_norm text [note: 'GENERATED: source_url minus query string and trailing slash']
+  status text [not null, default: 'draft', note: 'CHECK: draft / published / archived']
+  published_at timestamptz [note: 'set automatically when status becomes published']
+  created_by uuid [ref: > profiles.id]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+
+  indexes {
+    (source_url_norm) [unique, note: 'uniqueness on the normalised value, never the raw string']
+    (published_at) [note: 'feed ordering, published rows only']
+  }
+}
+
+Table hackathons {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name text [not null]
+  organiser text
+  description_en text
+  description_kh text
+  eligibility text
+  location text
+  is_online boolean [not null, default: false]
+  is_free boolean [not null, default: true, note: 'drives the free-to-enter filter']
+  registration_deadline timestamptz [note: 'UTC — open/closed computed from it (FR-05)']
+  event_start date
+  event_end date
+  prize text
+  cover_image_url text
+  website_url text
+  source_url text
+  source_url_norm text [note: 'GENERATED: normalised for de-duplication']
+  status text [not null, default: 'draft', note: 'CHECK: draft / published / archived']
+  published_at timestamptz
+  created_by uuid [ref: > profiles.id]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+
+  indexes {
+    (source_url_norm) [unique, note: 'normalised URL']
+    (registration_deadline) [note: 'deadline ordering + countdown queries']
+  }
+}
+
+Table sources {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name text [not null]
+  url text [not null]
+  kind text [not null, note: 'CHECK: rss / website / search_query']
+  query text [note: 'required when kind = search_query (Claude web search)']
+  topic text [not null, note: 'CHECK: news / hackathon']
+  trust_level int [not null, default: 3, note: 'CHECK: 1..5']
+  is_active boolean [not null, default: true]
+}
+
+Table pipeline_runs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  started_at timestamptz [default: `now()`]
+  finished_at timestamptz
+  items_found int [default: 0]
+  items_new int [default: 0]
+  items_skipped int [default: 0]
+  input_tokens int [default: 0]
+  output_tokens int [default: 0]
+  cost_usd numeric(10,4) [default: 0]
+  error text
+}
+
+Table drafts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  item_type text [not null, note: 'CHECK: post / hackathon']
+  payload jsonb [not null, note: 'Zod-validated AI output (FR-16)']
+  source_url text [not null]
+  source_url_norm text [note: 'GENERATED — unique; pipeline inserts use ON CONFLICT DO NOTHING']
+  source_id uuid [ref: > sources.id]
+  run_id uuid [ref: > pipeline_runs.id]
+  unsupported_claims jsonb [note: 'fact-check flags (FR-17, Needs attention)']
+  review_status text [not null, default: 'pending', note: 'CHECK: pending / approved / edited / rejected']
+  reviewed_by uuid [ref: > profiles.id]
+  reviewed_at timestamptz
+  notes text [note: 'also stores the rejection reason (FR-19)']
+  telegram_message_id bigint [note: 'edit the Telegram card in place (FR-18)']
+  post_id uuid [ref: > posts.id, note: 'set on publish; only when item_type = post']
+  hackathon_id uuid [ref: > hackathons.id, note: 'set on publish; only when item_type = hackathon']
+  created_at timestamptz [default: `now()`]
+
+  indexes {
+    (source_url_norm) [unique]
+    (review_status) [note: 'pending queue']
+  }
+}
+
+Table saved_posts {
+  user_id uuid [pk, ref: > profiles.id]
+  post_id uuid [pk, ref: > posts.id]
+  created_at timestamptz [default: `now()`]
+  Note: 'composite PK makes double-saving harmless (FR-09)'
+}
+
+Table saved_hackathons {
+  user_id uuid [pk, ref: > profiles.id]
+  hackathon_id uuid [pk, ref: > hackathons.id]
+  created_at timestamptz [default: `now()`]
+  Note: 'composite PK makes double-saving harmless (FR-09)'
+}
