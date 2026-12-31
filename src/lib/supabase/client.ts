@@ -3,17 +3,20 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Hackathon, Post } from "@/lib/data";
+import { getSupabaseConfig } from "@/lib/supabase/config";
 
 let browserClient: SupabaseClient | null = null;
 
-function getClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+export function createClient(): SupabaseClient | null {
+  const config = getSupabaseConfig();
+  if (!config) return null;
 
-  if (!url || !anonKey) return null;
-
-  browserClient ??= createBrowserClient(url, anonKey);
+  browserClient ??= createBrowserClient(config.url, config.key);
   return browserClient;
+}
+
+function getClient(): SupabaseClient | null {
+  return createClient();
 }
 
 export async function fetchPublishedPosts(): Promise<Post[]> {
