@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AccountMenu } from "@/components/account-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 type AppHeaderProps = {
@@ -99,14 +100,7 @@ export function AppHeader({
             >
               Submit a hackathon
             </Link>
-            <button
-              type="button"
-              disabled
-              title="Sign-in will be added next"
-              className="hidden cursor-not-allowed font-label-md text-label-md text-on-surface-variant sm:inline"
-            >
-              Sign in
-            </button>
+            <AccountMenu />
             <ThemeToggle />
           </div>
         </div>

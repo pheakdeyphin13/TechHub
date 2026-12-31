@@ -21,17 +21,17 @@
 
 ## Phase 2 — Skeleton + database + login (weeks 3–4)
 - [x] Database schema written (`supabase/migrations/001_init.sql`)
-- [ ] Create Next.js project at repo root (TS, Tailwind, App Router, src/)
+- [x] Create Next.js project at repo root (TS, Tailwind, App Router, src/)
 - [ ] Push to GitHub, import into Vercel (auto-deploy on merge)
-- [ ] Add shadcn/ui
+- [x] Add shadcn/ui
 - [x] Create Supabase project, run 001_init.sql in SQL editor
-- [ ] Keys into `.env.local` (URL + anon/publishable key); server-only keys only when needed — never committed
-- [ ] Supabase client helpers (browser + server, App Router pattern)
-- [ ] Auth providers on: email + Google
-- [ ] `/login`, `/register`, account menu
+- [x] Keys into `.env.local` (URL + anon/publishable key); server-only keys only when needed — never committed
+- [x] Supabase client helpers (browser + server, App Router pattern)
+- [x] Auth providers on: email + Google
+- [x] `/login`, `/register`, account menu
 - [ ] Verify `handle_new_user` trigger (signup → profiles row appears)
 - [ ] Promote founders to `role = 'admin'` via SQL editor
-- [ ] Create `covers` storage bucket + upload policy
+- [x] Create `covers` storage bucket + upload policy
 - [ ] Access spot-check: non-admin cannot read drafts / write admin tables; profile `role` + `telegram_user_id` stay private; pipeline role cannot publish
 
 **Done when:** a user can register and log in.
