@@ -170,6 +170,24 @@ export function PostDetailPage({
                   ) : null}
                 </div>
 
+                {post.body_en || post.body_kh ? (
+                  <div className="mt-5 flex flex-col gap-4 border-t border-outline-variant pt-5">
+                    {post.body_en ? (
+                      <div className="whitespace-pre-line font-body-md text-body-md leading-relaxed text-on-surface">
+                        {post.body_en}
+                      </div>
+                    ) : null}
+                    {post.body_kh ? (
+                      <div
+                        lang="km"
+                        className="whitespace-pre-line font-body-md text-body-md leading-relaxed text-on-surface-variant"
+                      >
+                        {post.body_kh}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
                 {post.source_name || post.source_url ? (
                   <div className="mt-6 flex items-center gap-3 border-t border-outline-variant pt-5">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-surface-container font-label-sm text-label-sm font-bold text-on-surface">

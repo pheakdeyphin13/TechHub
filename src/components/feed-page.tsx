@@ -7,20 +7,20 @@ import { useEffect, useMemo, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { PrimarySidebar } from "@/components/primary-sidebar";
 import {
+  POSTS_PAGE_SIZE,
   POST_CATEGORIES,
   formatDate,
   isHackathonOpen,
   type Hackathon,
   type Post,
 } from "@/lib/data";
-import {
-  fetchPublishedHackathons,
-  fetchPublishedPosts,
-} from "@/lib/supabase/client";
+import { fetchPublishedPostsPage } from "@/lib/supabase/client";
 
 type FeedPageProps = {
   initialPosts: Post[];
   initialHackathons: Hackathon[];
+  initialHasMore?: boolean;
+  initialError?: string | null;
   live: boolean;
 };
 
@@ -163,16 +163,18 @@ function PostCard({
 export function FeedPage({
   initialPosts,
   initialHackathons,
+  initialHasMore = false,
+  initialError = null,
   live,
 }: FeedPageProps) {
   const [posts, setPosts] = useState<Post[]>(initialPosts);
-  const [hackathons, setHackathons] =
-    useState<Hackathon[]>(initialHackathons);
-  const [loading, setLoading] = useState(live);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [hackathons] = useState<Hackathon[]>(initialHackathons);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(initialError);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
-  const [visibleLimit, setVisibleLimit] = useState(5);
+  const [visibleLimit, setVisibleLimit] = useState(POSTS_PAGE_SIZE);
   const [savedPosts, setSavedPosts] = useState<Set<string>>(new Set());
   const [now, setNow] = useState<number | null>(null);
 
@@ -180,30 +182,6 @@ export function FeedPage({
     const timer = window.setTimeout(() => setNow(Date.now()), 0);
     return () => window.clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    if (!live) return;
-
-    let cancelled = false;
-    Promise.all([fetchPublishedPosts(), fetchPublishedHackathons()])
-      .then(([nextPosts, nextHackathons]) => {
-        if (cancelled) return;
-        setPosts(nextPosts);
-        setHackathons(nextHackathons);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLoadError("Could not load stories from Supabase.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [live]);
 
   const filteredPosts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -218,6 +196,39 @@ export function FeedPage({
   const openHackathons = hackathons
     .filter((hackathon) => isHackathonOpen(hackathon, now))
     .slice(0, 3);
+
+  async function handleLoadMore() {
+    if (!live) {
+      setVisibleLimit((limit) => limit + POSTS_PAGE_SIZE);
+      return;
+    }
+
+    if (visibleLimit < filteredPosts.length) {
+      setVisibleLimit((limit) => limit + POSTS_PAGE_SIZE);
+      return;
+    }
+
+    if (!hasMore || loadingMore) return;
+
+    setLoadingMore(true);
+    setLoadError(null);
+    try {
+      const next = await fetchPublishedPostsPage({
+        offset: posts.length,
+        limit: POSTS_PAGE_SIZE,
+      });
+      setPosts((current) => {
+        const seen = new Set(current.map((item) => item.id));
+        return [...current, ...next.posts.filter((item) => !seen.has(item.id))];
+      });
+      setHasMore(next.hasMore);
+      setVisibleLimit((limit) => limit + POSTS_PAGE_SIZE);
+    } catch {
+      setLoadError("Could not load more stories right now. Please try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   function toggleSaved(id: string) {
     setSavedPosts((current) => {
@@ -235,7 +246,7 @@ export function FeedPage({
         query={query}
         onQueryChange={(value) => {
           setQuery(value);
-          setVisibleLimit(5);
+          setVisibleLimit(POSTS_PAGE_SIZE);
         }}
         placeholder="Search posts and topics…"
         searchLabel="Search posts"
@@ -246,34 +257,42 @@ export function FeedPage({
           <PrimarySidebar active="feed" />
 
           <div className="min-w-0">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h1 className="font-headline-md text-headline-md text-on-surface">
-                  Latest stories
-                </h1>
-                <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
-                  Simple tech news, reviewed by a person before publishing.
-                </p>
+            <div className="mb-4">
+              <h1 className="font-headline-md text-headline-md text-on-surface">
+                Latest stories
+              </h1>
+              <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
+                Simple tech news, reviewed by a person before publishing.
+              </p>
+              <div
+                className="mt-3 flex flex-wrap gap-2"
+                role="tablist"
+                aria-label="Filter posts by category"
+              >
+                {["all", ...POST_CATEGORIES].map((item) => {
+                  const active = category === item;
+                  const label = item === "all" ? "All" : item;
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setCategory(item);
+                        setVisibleLimit(POSTS_PAGE_SIZE);
+                      }}
+                      className={`h-8 rounded-full border px-3.5 font-label-md text-label-md transition-colors ${
+                        active
+                          ? "border-primary bg-primary text-on-primary"
+                          : "border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
-              <label className="inline-flex items-center gap-2">
-                <span className="sr-only">Filter posts by category</span>
-                <select
-                  className="h-9 cursor-pointer rounded-lg border border-outline-variant bg-surface-container-lowest px-3 font-label-md text-label-md text-on-surface focus:border-primary focus:outline-none focus:ring-0"
-                  value={category}
-                  onChange={(event) => {
-                    setCategory(event.target.value);
-                    setVisibleLimit(5);
-                  }}
-                  aria-label="Filter posts by category"
-                >
-                  <option value="all">Category: All</option>
-                  {POST_CATEGORIES.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </label>
             </div>
 
             {loadError ? (
@@ -283,11 +302,7 @@ export function FeedPage({
             ) : null}
 
             <div className="flex flex-col gap-4">
-              {loading && posts.length === 0 ? (
-                <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-8 text-center font-body-sm text-body-sm text-on-surface-variant">
-                  Loading latest stories…
-                </div>
-              ) : visiblePosts.length > 0 ? (
+              {visiblePosts.length > 0 ? (
                 visiblePosts.map((post) => (
                   <PostCard
                     key={post.id}
@@ -301,7 +316,7 @@ export function FeedPage({
                   <p className="font-title-md text-title-md text-on-surface">
                     {posts.length === 0
                       ? "No published stories yet"
-                      : "No posts match your search"}
+                      : "No posts match your filter"}
                   </p>
                   <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
                     {posts.length === 0
@@ -312,14 +327,15 @@ export function FeedPage({
               )}
             </div>
 
-            {visiblePosts.length < filteredPosts.length ? (
+            {visiblePosts.length < filteredPosts.length || (live && hasMore) ? (
               <div className="flex justify-center pt-5">
                 <button
-                  className="h-10 rounded-lg border border-outline-variant bg-surface-container-lowest px-6 font-label-md text-label-md text-on-surface transition-all hover:bg-surface-container-low active:scale-[0.98]"
+                  className="h-10 rounded-lg border border-outline-variant bg-surface-container-lowest px-6 font-label-md text-label-md text-on-surface transition-all hover:bg-surface-container-low active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                   type="button"
-                  onClick={() => setVisibleLimit((limit) => limit + 5)}
+                  disabled={loadingMore}
+                  onClick={handleLoadMore}
                 >
-                  Load more posts
+                  {loadingMore ? "Loading…" : "Load more posts"}
                 </button>
               </div>
             ) : null}

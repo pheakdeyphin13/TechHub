@@ -3,6 +3,13 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Hackathon, Post } from "@/lib/data";
+import {
+  getPublishedHackathons as queryPublishedHackathons,
+  getPublishedPostById,
+  getPublishedPostsPage,
+  HACKATHON_LIST_COLUMNS,
+  type PaginatedPosts,
+} from "@/lib/queries/posts";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
 let browserClient: SupabaseClient | null = null;
@@ -19,38 +26,24 @@ function getClient(): SupabaseClient | null {
   return createClient();
 }
 
-export async function fetchPublishedPosts(): Promise<Post[]> {
+export async function fetchPublishedPostsPage(options: {
+  offset?: number;
+  limit?: number;
+} = {}): Promise<PaginatedPosts> {
   const supabase = getClient();
-  if (!supabase) return [];
+  if (!supabase) return { posts: [], hasMore: false };
+  return getPublishedPostsPage(supabase, options);
+}
 
-  const { data, error } = await supabase
-    .from("posts")
-    .select(
-      "id, title_en, title_kh, summary_en, summary_kh, category, source_name, source_url, cover_image_url, published_at",
-    )
-    .eq("status", "published")
-    .order("published_at", { ascending: false })
-    .limit(30);
-
-  if (error) throw error;
-  return (data ?? []) as Post[];
+export async function fetchPublishedPosts(): Promise<Post[]> {
+  const { posts } = await fetchPublishedPostsPage({ offset: 0, limit: 30 });
+  return posts;
 }
 
 export async function fetchPostById(id: string): Promise<Post | null> {
   const supabase = getClient();
   if (!supabase) return null;
-
-  const { data, error } = await supabase
-    .from("posts")
-    .select(
-      "id, title_en, title_kh, summary_en, summary_kh, category, source_name, source_url, cover_image_url, published_at",
-    )
-    .eq("id", id)
-    .eq("status", "published")
-    .maybeSingle();
-
-  if (error) throw error;
-  return (data ?? null) as Post | null;
+  return getPublishedPostById(supabase, id);
 }
 
 export async function fetchHackathonById(id: string): Promise<Hackathon | null> {
@@ -59,9 +52,7 @@ export async function fetchHackathonById(id: string): Promise<Hackathon | null> 
 
   const { data, error } = await supabase
     .from("hackathons")
-    .select(
-      "id, name, organiser, description_en, description_kh, eligibility, location, is_online, is_free, registration_deadline, event_start, event_end, prize, cover_image_url, website_url, source_url, status, published_at",
-    )
+    .select(HACKATHON_LIST_COLUMNS)
     .eq("id", id)
     .eq("status", "published")
     .maybeSingle();
@@ -73,16 +64,5 @@ export async function fetchHackathonById(id: string): Promise<Hackathon | null> 
 export async function fetchPublishedHackathons(): Promise<Hackathon[]> {
   const supabase = getClient();
   if (!supabase) return [];
-
-  const { data, error } = await supabase
-    .from("hackathons")
-    .select(
-      "id, name, organiser, description_en, description_kh, eligibility, location, is_online, is_free, registration_deadline, event_start, event_end, prize, cover_image_url, website_url, source_url, status, published_at",
-    )
-    .eq("status", "published")
-    .order("registration_deadline", { ascending: true, nullsFirst: false })
-    .limit(30);
-
-  if (error) throw error;
-  return (data ?? []) as Hackathon[];
+  return queryPublishedHackathons(supabase);
 }

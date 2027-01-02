@@ -8,12 +8,16 @@ export const POST_CATEGORIES = [
 
 export type PostCategory = (typeof POST_CATEGORIES)[number];
 
+export const POSTS_PAGE_SIZE = 12;
+
 export type Post = {
   id: string;
   title_en: string;
   title_kh: string | null;
   summary_en: string | null;
   summary_kh: string | null;
+  body_en?: string | null;
+  body_kh?: string | null;
   category: string;
   source_name: string | null;
   source_url: string | null;
@@ -294,11 +298,18 @@ function parseDate(value: string): Date {
     : new Date(`${value}T00:00:00`);
 }
 
+const PHNOM_PENH_DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Phnom_Penh",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
 export function formatDate(value: string | null): string {
   if (!value) return "";
   const date = parseDate(value);
   if (Number.isNaN(date.getTime())) return "";
-  return `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+  return PHNOM_PENH_DATE_FORMAT.format(date);
 }
 
 export function formatDateRange(
