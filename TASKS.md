@@ -20,6 +20,7 @@
 - [x] Database schema diagram finalised (re-export PNG from supabase/schema.dbml)
 
 ## Phase 2 — Skeleton + database + login (weeks 3–4)
+
 - [x] Database schema written (`supabase/migrations/001_init.sql`)
 - [x] Create Next.js project at repo root (TS, Tailwind, App Router, src/)
 - [ ] Push to GitHub, import into Vercel (auto-deploy on merge)
